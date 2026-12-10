@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CS2 战术时间轴</title>
+<style>
+  :root{
+    --bg:#f5f6f8;
+    --panel:#ffffff;
+    --line:#e3e6ea;
+    --line-strong:#cfd5dd;
+    --text:#1b1f24;
+    --text-2:#3c4553;
+    --muted:#77808c;
+    --accent:#2f6fed;
+    --accent-soft:#eaf1ff;
+    --danger:#d94a3d;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--text);
+    font:13px/1.5 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  input,button,textarea{font-family:inherit}
+  button{cursor:pointer}
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;align-items:center;gap:10px;
+    padding:9px 16px;
+    background:rgba(255,255,255,.94);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+  }
+  /* 标题位 */
+  .brand{
+    font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.6px;
+    padding-right:10px;margin-right:2px;border-right:1px solid var(--line);
+  }
+  .pagehead{padding:16px 16px 0}
+  .page-title{
+    display:block;width:100%;max-width:960px;
+    font-size:21px;font-weight:700;letter-spacing:.2px;color:var(--text);
+    border:none;border-bottom:1px solid transparent;background:transparent;
+    padding:2px 0 6px;border-radius:2px;
+  }
+  .page-title::placeholder{color:#b3bac4;font-weight:600}
+  .page-title:hover{border-bottom-color:var(--line)}
+  .page-title:focus{outline:none;border-bottom-color:var(--accent)}
+  .field{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+  .field input{
+    border:1px solid var(--line);border-radius:6px;padding:4px 8px;
+    font-size:12.5px;background:#fff;width:110px;color:var(--text);
+  }
+  .field select{
+    border:1px solid var(--line);border-radius:6px;padding:4px 6px;
+    font-size:12.5px;background:#fff;color:var(--text);width:128px;
+    font-family:inherit;cursor:pointer;
+  }
+  .field select:focus{outline:none;border-color:var(--accent)}
+  .field input:focus{outline:none;border-color:var(--accent)}
+  .side-toggle{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff}
+  .side-toggle button{border:none;background:#fff;padding:4px 11px;font-size:12px;color:var(--muted)}
+  .side-toggle button.on{background:var(--accent-soft);color:var(--accent);font-weight:700}
+  .spacer{flex:1}
+  button.btn{
+    font-size:12.5px;border-radius:7px;border:1px solid var(--line);
+    background:#fff;color:var(--text);padding:5px 11px;
+  }
+  button.btn:hover{background:#f1f4f8}
+  button.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button.btn.primary:hover{filter:brightness(1.07)}
+  button.ghost{
+    font-size:12px;border:1px solid var(--line);background:#fff;color:var(--text-2);
+    border-radius:6px;padding:3px 9px;
+  }
+  button.ghost:hover{background:#f1f4f8;border-color:var(--line-strong)}
+  button.ghost.danger{color:var(--danger);border-color:#f0d5d2}
+  button.ghost.danger:hover{background:#fdf1f0}
+
+  #hint{padding:9px 18px 0;color:var(--muted);font-size:11.5px}
+
+  /* ---------- board ---------- */
+  #board{padding:12px 16px 80px;display:flex;flex-direction:column;gap:14px}
+  .row{
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    box-shadow:0 1px 2px rgba(16,24,40,.05);
+  }
+  .row.branch{border-left:3px solid var(--accent)}
+  .rowhead{
+    display:flex;align-items:center;gap:8px;
+    padding:7px 12px;border-bottom:1px solid var(--line);
+    background:#fbfcfd;border-radius:9px 9px 0 0;
+  }
+  .rowname{
+    font-weight:600;font-size:12.5px;color:var(--text);
+    border:1px solid transparent;background:transparent;
+    padding:2px 6px;border-radius:5px;width:230px;
+  }
+  .rowname:hover{border-color:var(--line)}
+  .rowname:focus{outline:none;border-color:var(--accent);background:#fff}
+  .rowtag{
+    font-size:11px;color:#5b6674;background:#eef1f5;
+    border-radius:20px;padding:1px 9px;white-space:nowrap;
+  }
+
+  .stage{overflow-x:auto;overflow-y:hidden;padding:0 12px}
+  .inner{position:relative;width:max-content;min-width:100%;padding-bottom:14px}
+
+  /* ---------- axis ---------- */
+  .axis{position:relative;height:42px;margin-top:8px}
+  .axis .line{position:absolute;left:0;right:0;top:31px;height:1px;background:var(--line-strong)}
+  .axis .tick{position:absolute;top:27px;width:1px;height:8px;background:#dde2e9}
+  .axis .tick.major{top:25px;height:12px;background:#aeb6c1}
+  .axis .lbl{
+    position:absolute;top:2px;font-size:11px;color:var(--muted);
+    transform:translateX(-50%);white-space:nowrap;font-variant-numeric:tabular-nums;
+  }
+  .axis .lbl.edge-l{transform:none}
+  .axis .lbl.edge-r{transform:translateX(-100%)}
+
+  /* ---------- node cards ---------- */
+  .track{display:flex;gap:12px;align-items:flex-start;padding-top:20px}
+  .empty{color:var(--muted);font-size:12px;padding:16px 4px 18px}
+
+  .node{
+    flex:0 0 auto;width:238px;background:#fff;
+    border:1px solid var(--line);border-radius:8px;
+  }
+  .node:hover{border-color:#c8cfd8}
+  .nhead{
+    display:flex;align-items:center;gap:5px;
+    padding:5px 6px 5px 7px;border-bottom:1px solid var(--line);
+    background:#f8fafc;border-radius:7px 7px 0 0;
+  }
+  .ntime{
+    width:50px;text-align:center;font-size:12px;font-weight:700;
+    color:var(--accent);background:#fff;border:1px solid var(--line);
+    border-radius:5px;padding:2px 0;font-variant-numeric:tabular-nums;
+  }
+  .ntime:focus{outline:none;border-color:var(--accent)}
+  .ntitle{
+    flex:1;min-width:0;border:1px solid transparent;background:transparent;
+    font-size:12.5px;font-weight:600;color:var(--text);padding:2px 4px;border-radius:5px;
+  }
+  .ntitle:hover{border-color:var(--line)}
+  .ntitle:focus{outline:none;border-color:var(--accent);background:#fff}
+  .ntools{display:flex;gap:1px;flex:0 0 auto}
+  .icobtn{
+    border:none;background:transparent;color:var(--muted);
+    font-size:11px;padding:3px 4px;border-radius:4px;line-height:1;
+  }
+  .icobtn:hover{background:#e9edf3;color:var(--text)}
+  .icobtn.del:hover{background:#fdecea;color:var(--danger)}
+
+  .players{padding:4px 6px 7px}
+  .pl{padding:5px 3px 4px;border-radius:6px}
+  .pl+.pl{border-top:1px dashed #edf0f4}
+  .plhead{display:flex;align-items:center;gap:4px}
+  .psel{
+    flex:0 0 auto;font-family:inherit;font-size:11.5px;font-weight:700;
+    border:1px solid transparent;border-radius:5px;padding:1px 2px;
+    cursor:pointer;max-width:80px;
+  }
+  .psel:focus{outline:none;border-color:var(--accent)}
+  .psel[data-no="1"]{background:#e6efff;color:#2f6fed}
+  .psel[data-no="2"]{background:#e6f6ec;color:#1f8a4c}
+  .psel[data-no="3"]{background:#fdf0e3;color:#b26a13}
+  .psel[data-no="4"]{background:#f2ebfd;color:#6b46c1}
+  .psel[data-no="5"]{background:#fdecec;color:#c0392b}
+  .psel[data-no="0"]{background:#eef2f8;color:#5b6674}
+  .pname{
+    flex:1;min-width:40px;border:none;border-bottom:1px solid var(--line);
+    background:transparent;font-size:12px;font-weight:600;color:var(--text-2);
+    padding:1px 2px;
+  }
+  .pname:focus{outline:none;border-bottom-color:var(--accent)}
+  .ptext{
+    display:block;width:100%;border:none;background:transparent;resize:none;
+    font-size:12px;line-height:1.45;color:#242a33;
+    padding:3px 0 0;min-height:18px;overflow:hidden;
+  }
+  .ptext:focus{outline:none;background:#fbfcfe;border-radius:4px}
+  .ptext::placeholder{color:#b3bac4}
+  .pimgs{display:flex;flex-wrap:wrap;gap:4px;padding:4px 0 0}
+  .thumbwrap{position:relative;line-height:0}
+  .thumb{
+    width:46px;height:32px;object-fit:cover;border-radius:4px;
+    border:1px solid var(--line);cursor:zoom-in;display:block;
+  }
+  .delimg{
+    position:absolute;top:-5px;right:-5px;width:15px;height:15px;padding:0;
+    border:none;border-radius:50%;background:var(--danger);color:#fff;
+    font-size:10px;line-height:1;display:none;
+  }
+  .thumbwrap:hover .delimg{display:block}
+  .addimg{
+    width:34px;height:32px;padding:0;border:1px dashed var(--line-strong);
+    background:transparent;color:var(--muted);border-radius:4px;font-size:13px;
+  }
+  .addimg:hover{border-color:var(--accent);color:var(--accent);background:#f7faff}
+
+  .delpl{
+    flex:0 0 auto;margin-left:auto;border:none;background:transparent;color:#c2c9d2;
+    font-size:10px;line-height:1;padding:2px 3px;border-radius:3px;visibility:hidden;
+  }
+  .pl:hover .delpl{visibility:visible}
+  .delpl:hover{background:#fdecea;color:var(--danger)}
+  .addpl{
+    display:block;width:calc(100% - 6px);margin:6px 3px 1px;padding:4px 0;
+    border:1px dashed var(--line-strong);background:transparent;
+    color:var(--muted);font-size:11.5px;border-radius:5px;
+  }
+  .addpl:hover{border-color:var(--accent);color:var(--accent);background:#f7faff}
+
+  .wires{position:absolute;left:0;top:0;pointer-events:none}
+
+  /* ---------- lightbox / toast ---------- */
+  .lb{position:fixed;inset:0;z-index:99;display:none;place-items:center;background:rgba(12,16,22,.85)}
+  .lb.on{display:grid}
+  .lb img{max-width:92vw;max-height:90vh;border-radius:6px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translate(-50%,10px);
+    background:#1f2937;color:#fff;font-size:12.5px;
+    padding:8px 16px;border-radius:20px;opacity:0;transition:.22s;z-index:120;pointer-events:none;
+  }
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <span class="brand">CS2 战术板</span>
+  <label class="field">地图
+    <select id="mmap">
+      <option value="">未选择</option>
+      <option>Ancient</option>
+      <option>Anubis</option>
+      <option>Cache</option>
+      <option>Dust2</option>
+      <option>Inferno</option>
+      <option>Mirage</option>
+      <option>Nuke</option>
+    </select>
+  </label>
+  <div class="side-toggle" id="mside">
+    <button data-side="T">T</button><button data-side="CT">CT</button>
+  </div>
+  <span class="spacer"></span>
+  <button class="btn" id="addMain">＋ 时间点</button>
+  <button class="btn primary" id="saveBtn">保存网页</button>
+</header>
+
+<div class="pagehead">
+  <input id="mtitle" class="page-title" placeholder="战术名称" spellcheck="false">
+</div>
+
+<div id="hint">点「＋ 时间点」添加节点 · 节点右上「分叉」生成应急预案到下一行 · 每个点可增减 1–5 号位 · 每人可写文字 + 加图片 · Ctrl+S 保存</div>
+
+<main id="board"></main>
+
+<div class="lb" id="lb"><img alt="预览"></div>
+<input type="file" id="file" accept="image/*" multiple hidden>
+<div class="toast" id="toast"></div>
+
+<script id="app-state" type="application/json">@@STATE@@</script>
+<script>
+(function(){
+'use strict';
+
+/* ===== 保存时用来注入数据的两端标记（避免正则自匹配，写成转义形式） ===== */
+var MARK = '\u0040\u0040STATE\u0040\u0040';
+var PRISTINE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+var LS_KEY = 'cs2-timeline-v2';
+var FULL = 115; /* 1:55 = 115s */
+
+var board = document.getElementById('board');
+var lb = document.getElementById('lb');
+var fileInput = document.getElementById('file');
+var toastEl = document.getElementById('toast');
+
+/* ================= 工具 ================= */
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function clampT(t){
+  t = Math.round(Number(t) || 0);
+  return t < 0 ? 0 : (t > FULL ? FULL : t);
+}
+function fmt(t){
+  t = clampT(t);
+  return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+}
+function xOf(t){ return (FULL - clampT(t)) / FULL * 100; }
+function uid(){ return Math.random().toString(36).slice(2, 9); }
+/* 号位排序：1-5 在前，「其它」排最后 */
+function byNo(a, b){ return (a.no || 99) - (b.no || 99); }
+function copy(o){ return JSON.parse(JSON.stringify(o)); }
+
+function parseTime(s){
+  s = String(s).trim().replace(/[：；]/g, ':');
+  var m = s.match(/^(\d{1,2})\s*[:'’\s]\s*(\d{1,2})$/);
+  if (m) return clampT(+m[1] * 60 + +m[2]);
+  if (/^\d{1,4}$/.test(s)) {
+    var v = +s;
+    if (v <= FULL) return clampT(v);
+    if (s.length === 3) return clampT(+s[0] * 60 + +s.slice(1));
+    if (s.length === 4) return clampT(+s.slice(0, 2) * 60 + +s.slice(2));
+  }
+  return null;
+}
+
+var toastTimer = null;
+function toast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ toastEl.classList.remove('on'); }, 1900);
+}
+
+/* ================= 数据 ================= */
+function emptyPlayers(){
+  return [1,2,3,4,5].map(function(no){
+    return { no: no, label: '', name: '', text: '', imgs: [] };
+  });
+}
+function newNode(time, title, arr){
+  var ps = emptyPlayers();
+  if (arr) {
+    for (var i = 0; i < 5; i++) {
+      if (arr[i]) { ps[i].name = arr[i][0] || ''; ps[i].text = arr[i][1] || ''; }
+    }
+  }
+  return { id: uid(), time: clampT(time), title: title || '', players: ps };
+}
+
+/* 初始状态：完全空白，只有一行的 1:55 一个点 */
+function blankState(){
+  return {
+    meta: { title: '', map: '', side: 'T' },
+    rows: [{ id: uid(), name: '', branch: false, origin: null, nodes: [newNode(FULL)] }]
+  };
+}
+
+function normalize(d){
+  d.meta = Object.assign({ title: '', map: '', side: 'T' }, d.meta || {});
+  d.rows = (d.rows || []).map(function(r){
+    return {
+      id: r.id || uid(),
+      name: r.name || '',
+      branch: !!r.branch,
+      origin: r.origin || null,
+      nodes: (r.nodes || []).map(function(n){
+        /* 人数可变 1–5；号位号存在 no 上（0 = 「其它」自填名称），删人不重排 */
+        var src = Array.isArray(n.players) ? n.players : [];
+        var count = src.length ? Math.max(1, Math.min(5, src.length)) : 5;
+        var ps = [], used = {}, next = 1;
+        for (var i = 0; i < count; i++) {
+          var p = src[i] || {};
+          var lab = typeof p.label === 'string' ? p.label : '';
+          var o = {
+            no: 0,
+            label: lab,
+            name: p.name || '',
+            text: p.text || '',
+            imgs: Array.isArray(p.imgs) ? p.imgs : []
+          };
+          var rawNo = p.no;
+          var no = +rawNo;
+          var isCustom = (rawNo === 0 || rawNo === '0');
+          if (!isCustom && no >= 1 && no <= 5 && !used[no]) {
+            used[no] = 1;
+            o.no = no;
+          } else if (!isCustom && !lab) {
+            o.pending = true;          /* 既没号位也没名字：补一个空号 */
+          }
+          ps.push(o);
+        }
+        ps.forEach(function(o){
+          if (o.pending) {
+            while (used[next]) next++;
+            o.no = next;
+            used[next] = 1;
+            delete o.pending;
+          }
+        });
+        ps.sort(byNo);
+        return { id: n.id || uid(), time: clampT(n.time), title: n.title || '', players: ps };
+      }).sort(function(a, b){ return b.time - a.time; })
+    };
+  });
+  if (!d.rows.length) {
+    d.rows = [{ id: uid(), name: '主计划', branch: false, origin: null, nodes: [newNode(FULL)] }];
+  }
+  return d;
+}
+
+function loadState(){
+  var tag = document.getElementById('app-state');
+  var raw = tag ? tag.textContent.trim() : '';
+  if (raw && raw !== MARK) {
+    try {
+      var d = JSON.parse(raw);
+      if (d && Array.isArray(d.rows)) return normalize(d);
+    } catch (e) {}
+  }
+  try {
+    var ls = localStorage.getItem(LS_KEY);
+    if (ls) {
+      var d2 = JSON.parse(ls);
+      if (d2 && Array.isArray(d2.rows)) return normalize(d2);
+    }
+  } catch (e) {}
+  return blankState();
+}
+
+var state = loadState();
+
+var lsTimer = null;
+function touch(){
+  clearTimeout(lsTimer);
+  lsTimer = setTimeout(function(){
+    try { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+    catch (e) { toast('图片太多，本地缓存已满（保存网页不受影响）'); }
+  }, 300);
+}
+
+/* ================= 渲染 ================= */
+function axisHTML(){
+  var s = '<div class="axis"><div class="line"></div>';
+  for (var t = FULL; t >= 0; t -= 5) {
+    var pct = xOf(t);
+    var major = (t === FULL || t === 0 || t % 15 === 0);
+    s += '<div class="tick' + (major ? ' major' : '') + '" style="left:' + pct + '%"></div>';
+    if (major) {
+      var cls = pct < 4 ? ' edge-l' : (pct > 96 ? ' edge-r' : '');
+      s += '<div class="lbl' + cls + '" style="left:' + pct + '%">' + fmt(t) + '</div>';
+    }
+  }
+  return s + '</div>';
+}
+
+function plHTML(p, i, arr){
+  var imgs = p.imgs.map(function(src, j){
+    return '<span class="thumbwrap">' +
+      '<img class="thumb" src="' + src + '" data-act="zoom" alt="截图">' +
+      '<button class="delimg" data-act="delimg" data-j="' + j + '" title="删除图片">×</button>' +
+      '</span>';
+  }).join('');
+  var canDel = arr.length > 1;
+  var isCustom = !p.no;                      /* no=0 表示「其它」，用自填名称 */
+  var no = isCustom ? 0 : p.no;
+  var usedMap = {};
+  arr.forEach(function(o){ if (o.no >= 1 && o.no <= 5) usedMap[o.no] = 1; });
+  var opts = [1,2,3,4,5].map(function(n){
+    var mine = (!isCustom && n === no);
+    var taken = usedMap[n] && !mine;   /* 同一个时间点里已被别人占用的号位不能再选 */
+    return '<option value="' + n + '"' + (mine ? ' selected' : '') + (taken ? ' disabled' : '') +
+      '>' + n + '号位' + (taken ? '（已占用）' : '') + '</option>';
+  }).join('');
+  opts += '<option value="0"' + (isCustom ? ' selected' : '') + '>其它…</option>';
+  var customBox = isCustom
+    ? '<input class="pname" value="' + esc(p.label || '') + '" placeholder="填位置名称" spellcheck="false">'
+    : '';
+  return '<div class="pl" data-pi="' + i + '" data-no="' + no + '">' +
+    '<div class="plhead">' +
+      '<select class="psel" data-no="' + no + '" title="选择号位">' + opts + '</select>' +
+      customBox +
+      (canDel ? '<button class="delpl" data-act="delpl" title="删除这个位置">✕</button>' : '') +
+    '</div>' +
+    '<textarea class="ptext" rows="1" placeholder="这个时间点做什么…">' + esc(p.text) + '</textarea>' +
+    '<div class="pimgs">' + imgs +
+      '<button class="addimg" data-act="addimg" title="添加图片">＋</button>' +
+    '</div>' +
+  '</div>';
+}
+
+function nodeHTML(n){
+  return '<article class="node" data-node="' + n.id + '">' +
+    '<div class="nhead">' +
+      '<input class="ntime" value="' + fmt(n.time) + '" spellcheck="false" title="时间（如 1:30）">' +
+      '<input class="ntitle" value="' + esc(n.title) + '" placeholder="这一步做什么" spellcheck="false">' +
+      '<div class="ntools">' +
+        '<button class="icobtn" data-act="branch" title="从此点分叉出应急预案">分叉</button>' +
+        '<button class="icobtn del" data-act="delnode" title="删除这个时间点">✕</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="players">' + n.players.map(plHTML).join('') +
+      (n.players.length < 5 ? '<button class="addpl" data-act="addpl">＋ 添加位置</button>' : '') +
+    '</div>' +
+  '</article>';
+}
+
+function rowEl(row){
+  var sec = document.createElement('section');
+  sec.className = 'row' + (row.branch ? ' branch' : '');
+  sec.dataset.row = row.id;
+  var nodes = row.nodes.map(nodeHTML).join('');
+  sec.innerHTML =
+    '<div class="rowhead">' +
+      '<input class="rowname" value="' + esc(row.name) + '" placeholder="' + (row.branch ? '应急预案' : '主计划') + '" spellcheck="false">' +
+      (row.branch && row.origin ? '<span class="rowtag">分支自 ' + esc(fmt(row.origin.time)) + '</span>' : '') +
+      '<span class="spacer"></span>' +
+      '<button class="ghost" data-act="addnode">＋ 时间点</button>' +
+      (row.branch ? '<button class="ghost danger" data-act="delrow">删除分支</button>' : '') +
+    '</div>' +
+    '<div class="stage"><div class="inner">' +
+      axisHTML() +
+      '<div class="track">' + (nodes || '<div class="empty">还没有时间点，点右上角「＋ 时间点」开始</div>') + '</div>' +
+      '<svg class="wires"></svg>' +
+    '</div></div>';
+  return sec;
+}
+
+function render(){
+  board.innerHTML = '';
+  state.rows.forEach(function(row){ board.appendChild(rowEl(row)); });
+  syncMeta();
+  drawWires();
+  requestAnimationFrame(drawWires);
+  board.querySelectorAll('.ptext').forEach(autoGrow);
+}
+
+function autoGrow(el){
+  el.style.height = 'auto';
+  el.style.height = Math.max(18, el.scrollHeight) + 'px';
+}
+
+function syncMeta(){
+  var t = document.getElementById('mtitle');
+  var m = document.getElementById('mmap');
+  if (document.activeElement !== t) t.value = state.meta.title || '';
+  if (document.activeElement !== m) m.value = state.meta.map || '';
+  document.title = (state.meta.title || 'CS2 战术时间轴');
+  document.querySelectorAll('#mside button').forEach(function(b){
+    b.classList.toggle('on', b.dataset.side === state.meta.side);
+  });
+}
+
+/* 画时间点到卡片的连接线 */
+function drawWires(){
+  state.rows.forEach(function(row){
+    var rowNode = board.querySelector('.row[data-row="' + row.id + '"]');
+    if (!rowNode) return;
+    var inner = rowNode.querySelector('.inner');
+    var svg = rowNode.querySelector('.wires');
+    var line = rowNode.querySelector('.axis .line');
+    if (!inner || !svg || !line) return;
+
+    var ir = inner.getBoundingClientRect();
+    var lr = line.getBoundingClientRect();
+    if (!ir.width) return;
+    var axY = lr.top - ir.top + 0.5;
+    svg.setAttribute('width', ir.width);
+    svg.setAttribute('height', ir.height);
+    svg.setAttribute('viewBox', '0 0 ' + ir.width + ' ' + ir.height);
+
+    var out = '';
+    if (row.branch && row.origin) {
+      var gx = xOf(row.origin.time) / 100 * ir.width;
+      out += '<line x1="' + gx + '" y1="' + axY + '" x2="' + gx + '" y2="' + (ir.height - 10) +
+             '" stroke="#2f6fed" stroke-opacity=".22" stroke-dasharray="3 4"/>';
+    }
+
+    row.nodes.forEach(function(n){
+      var el = rowNode.querySelector('.node[data-node="' + n.id + '"]');
+      if (!el) return;
+      var nr = el.getBoundingClientRect();
+      if (!nr.width) return;
+      var x = xOf(n.time) / 100 * ir.width;
+      var cx = nr.left - ir.left + nr.width / 2;
+      var ny = nr.top - ir.top;
+      out += '<line x1="' + x + '" y1="' + axY + '" x2="' + cx + '" y2="' + ny +
+             '" stroke="#ccd3dc" stroke-width="1"/>' +
+             '<circle cx="' + x + '" cy="' + axY + '" r="2.6" fill="#2f6fed"/>';
+    });
+    svg.innerHTML = out;
+  });
+}
+
+/* ================= 查询 ================= */
+function findRow(id){ return state.rows.find(function(r){ return r.id === id; }); }
+function findNode(row, id){ return row && row.nodes.find(function(n){ return n.id === id; }); }
+function ctxOf(el){
+  var rowElm = el.closest('.row');
+  var nodeElm = el.closest('.node');
+  var plElm = el.closest('.pl');
+  return {
+    rowElm: rowElm,
+    nodeElm: nodeElm,
+    row: rowElm ? findRow(rowElm.dataset.row) : null,
+    node: (rowElm && nodeElm) ? findNode(findRow(rowElm.dataset.row), nodeElm.dataset.node) : null,
+    pi: plElm ? +plElm.dataset.pi : -1
+  };
+}
+
+/* ================= 编辑事件 ================= */
+board.addEventListener('input', function(e){
+  var t = e.target;
+  var c = ctxOf(t);
+
+  if (t.classList.contains('ptext')) {
+    if (c.node && c.pi >= 0) { c.node.players[c.pi].text = t.value; autoGrow(t); touch(); }
+    return;
+  }
+  if (t.classList.contains('pname')) {
+    if (c.node && c.pi >= 0) { c.node.players[c.pi].label = t.value; touch(); }
+    return;
+  }
+  if (t.classList.contains('ntitle')) {
+    if (c.node) { c.node.title = t.value; touch(); }
+    return;
+  }
+  if (t.classList.contains('rowname')) {
+    if (c.row) { c.row.name = t.value; touch(); }
+    return;
+  }
+});
+
+/* 时间输入：失焦/回车才提交 */
+board.addEventListener('change', function(e){
+  var t = e.target;
+
+  /* 号位下拉：已被同一点其他人占用的号位不可选；选「其它」则改成自填名称 */
+  if (t.classList.contains('psel')) {
+    var c0 = ctxOf(t);
+    if (!c0.node || c0.pi < 0) return;
+    var me = c0.node.players[c0.pi];
+    if (t.value === '0') {
+      me.no = 0;
+      if (typeof me.label !== 'string') me.label = '';
+      c0.node.players.sort(byNo);
+      touch(); render();
+      var idx = c0.node.players.indexOf(me);
+      var box = board.querySelector('.node[data-node="' + c0.node.id + '"] .pl[data-pi="' + idx + '"] .pname');
+      if (box) box.focus();
+      return;
+    }
+    var vNo = +t.value;
+    if (!(vNo >= 1 && vNo <= 5) || vNo === me.no) return;
+    var taken = c0.node.players.some(function(o, idx){ return idx !== c0.pi && o.no === vNo; });
+    if (taken) { toast(vNo + ' 号位在这一步已经有人了'); render(); return; }
+    me.no = vNo;
+    me.label = '';
+    c0.node.players.sort(byNo);
+    touch(); render();
+    return;
+  }
+
+  if (!t.classList.contains('ntime')) return;
+  var c = ctxOf(t);
+  if (!c.node) return;
+  var v = parseTime(t.value);
+  if (v == null) { toast('时间格式：1:30 或 90'); t.value = fmt(c.node.time); return; }
+  if (v === c.node.time) { t.value = fmt(c.node.time); return; }
+  c.node.time = v;
+  c.row.nodes.sort(function(a, b){ return b.time - a.time; });
+  touch();
+  render();
+});
+
+board.addEventListener('keydown', function(e){
+  if (e.key === 'Enter' && e.target.classList.contains('ntime')) { e.preventDefault(); e.target.blur(); }
+});
+
+board.addEventListener('click', function(e){
+  var btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  var act = btn.dataset.act;
+  var c = ctxOf(btn);
+
+  if (act === 'zoom') {
+    lb.querySelector('img').src = btn.src;
+    lb.classList.add('on');
+    return;
+  }
+  if (act === 'addnode') {
+    addNode(c.row, null);
+    return;
+  }
+  if (act === 'delnode') {
+    if (!c.node) return;
+    if (!confirm('删除这个时间点（含五个人写的内容）？')) return;
+    c.row.nodes = c.row.nodes.filter(function(n){ return n.id !== c.node.id; });
+    touch(); render();
+    return;
+  }
+  if (act === 'branch') {
+    addBranch(c.row, c.node);
+    return;
+  }
+  if (act === 'delrow') {
+    if (!confirm('删除整行「' + (c.row.name || '应急预案') + '」？')) return;
+    state.rows = state.rows.filter(function(r){ return r.id !== c.row.id; });
+    touch(); render();
+    return;
+  }
+  if (act === 'addimg') {
+    if (!c.node || c.pi < 0) return;
+    fileInput.dataset.row = c.row.id;
+    fileInput.dataset.node = c.node.id;
+    fileInput.dataset.pi = c.pi;
+    fileInput.value = '';
+    fileInput.click();
+    return;
+  }
+  if (act === 'delimg') {
+    if (!c.node || c.pi < 0) return;
+    c.node.players[c.pi].imgs.splice(+btn.dataset.j, 1);
+    touch(); render();
+    return;
+  }
+  if (act === 'addpl') {
+    if (!c.node) return;
+    if (c.node.players.length >= 5) return;
+    /* 补最小的空号位，保持 1–5 号位不重复 */
+    var usedNo = {};
+    c.node.players.forEach(function(p){ if (p.no) usedNo[p.no] = 1; });
+    var no = 1;
+    while (usedNo[no] && no <= 5) no++;
+    if (no > 5) return;
+    c.node.players.push({ no: no, label: '', name: '', text: '', imgs: [] });
+    c.node.players.sort(byNo);
+    touch(); render();
+    return;
+  }
+  if (act === 'delpl') {
+    if (!c.node || c.pi < 0) return;
+    if (c.node.players.length <= 1) return;
+    var pp = c.node.players[c.pi];
+    var who = pp.no ? (pp.no + ' 号位') : (pp.label ? '「' + pp.label + '」' : '这个位置');
+    if ((pp.text || pp.imgs.length || pp.label) && !confirm('删除 ' + who + '？里面写的内容会一起删掉。')) return;
+    c.node.players.splice(c.pi, 1);  /* 只删这一个，其余号位不重排 */
+    touch(); render();
+    return;
+  }
+});
+
+/* ================= 增删结构 ================= */
+function addNode(row, time){
+  if (!row) return;
+  var t = time;
+  if (t == null) {
+    if (!row.nodes.length) t = FULL;
+    else {
+      var earliest = row.nodes.reduce(function(a, b){ return a.time < b.time ? a : b; });
+      t = earliest.time - 10;
+      if (t < 0) t = earliest.time + 10;
+      if (t > FULL) t = FULL - 5;
+    }
+  }
+  var n = newNode(t);
+  row.nodes.push(n);
+  row.nodes.sort(function(a, b){ return b.time - a.time; });
+  touch(); render();
+  var el = board.querySelector('.node[data-node="' + n.id + '"]');
+  if (el) {
+    el.scrollIntoView({ block: 'nearest', inline: 'center' });
+    var ti = el.querySelector('.ntitle');
+    if (ti) ti.focus();
+  }
+}
+
+function addBranch(row, node){
+  if (!row || !node) return;
+  var nr = {
+    id: uid(),
+    name: '应急预案 · ' + (node.title || fmt(node.time)),
+    branch: true,
+    origin: { rowId: row.id, nodeId: node.id, time: node.time },
+    nodes: [newNode(node.time)]
+  };
+  var idx = state.rows.indexOf(row);
+  state.rows.splice(idx + 1, 0, nr);
+  touch(); render();
+  var rowNode = board.querySelector('.row[data-row="' + nr.id + '"]');
+  if (rowNode) {
+    rowNode.scrollIntoView({ block: 'center', inline: 'nearest' });
+    var t = rowNode.querySelector('.ntitle');
+    if (t) t.focus();
+  }
+}
+
+/* ================= 图片 ================= */
+function compress(file, maxW, quality){
+  return new Promise(function(resolve){
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function(){
+      var scale = Math.min(1, maxW / img.width);
+      var w = Math.max(1, Math.round(img.width * scale));
+      var h = Math.max(1, Math.round(img.height * scale));
+      var cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      cv.getContext('2d').drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      try { resolve(cv.toDataURL('image/jpeg', quality)); }
+      catch (err) { resolve(null); }
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); resolve(null); };
+    img.src = url;
+  });
+}
+
+fileInput.addEventListener('change', async function(){
+  var files = Array.prototype.slice.call(fileInput.files || []);
+  if (!files.length) return;
+  var row = findRow(fileInput.dataset.row);
+  var node = findNode(row, fileInput.dataset.node);
+  var pi = +fileInput.dataset.pi;
+  if (!node || !(pi >= 0)) return;
+  var added = 0;
+  for (var i = 0; i < files.length; i++) {
+    var data = await compress(files[i], 900, 0.78);
+    if (data) { node.players[pi].imgs.push(data); added++; }
+  }
+  if (added) { touch(); render(); toast('已添加 ' + added + ' 张图片'); }
+  else toast('图片读取失败');
+});
+
+/* ================= 顶栏 ================= */
+document.getElementById('mtitle').addEventListener('input', function(e){
+  state.meta.title = e.target.value;
+  document.title = e.target.value || 'CS2 战术时间轴';
+  touch();
+});
+document.getElementById('mmap').addEventListener('change', function(e){
+  state.meta.map = e.target.value;
+  touch();
+});
+document.getElementById('mside').addEventListener('click', function(e){
+  var b = e.target.closest('button[data-side]');
+  if (!b) return;
+  state.meta.side = b.dataset.side;
+  syncMeta(); touch();
+});
+document.getElementById('addMain').addEventListener('click', function(){
+  addNode(state.rows[0], null);
+});
+lb.addEventListener('click', function(){ lb.classList.remove('on'); });
+
+/* ================= 保存 ================= */
+function safeName(s){
+  return String(s || '').replace(/[\\\/:*?"<>|\r\n]/g, '_').slice(0, 80) || '未命名战术';
+}
+/* 文件名：[地图]战术名.html */
+function fileName(){
+  var map = (state.meta.map || '未选地图').trim();
+  var title = (state.meta.title || '').trim() || '未命名战术';
+  return safeName('[' + map + ']' + title) + '.html';
+}
+
+/* 定位 <script id="app-state"> 的内容区间：
+   首次保存时里面是占位符，之后里面是上次保存的数据，两种都能覆盖写。 */
+function stateSpan(){
+  var open = PRISTINE.indexOf('<' + 'script id="app-state"');
+  if (open < 0) return null;
+  var gt = PRISTINE.indexOf('>', open);
+  if (gt < 0) return null;
+  var close = PRISTINE.indexOf('<\/script>', gt + 1);
+  if (close < 0) return null;
+  return { start: gt + 1, end: close };
+}
+
+function savePage(){
+  var json = JSON.stringify(state).replace(/<\//g, '<\\/');
+  var span = stateSpan();
+  if (!span) { toast('保存失败：未找到数据区'); return; }
+  var out = PRISTINE.slice(0, span.start) + json + PRISTINE.slice(span.end);
+
+  var name = fileName();
+  var blob = new Blob([out], { type: 'text/html;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 5000);
+  toast('已保存：' + name);
+}
+
+document.getElementById('saveBtn').addEventListener('click', savePage);
+document.addEventListener('keydown', function(e){
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); savePage(); }
+  if (e.key === 'Escape') lb.classList.remove('on');
+});
+window.addEventListener('resize', function(){ drawWires(); });
+
+/* ================= 启动 ================= */
+render();
+})();
+</script>
+</body>
+</html>
